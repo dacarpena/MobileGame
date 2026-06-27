@@ -778,9 +778,16 @@ export default function KHole3D() {
     const m = convo.log[i];
     const reduce = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) { setConvo((cv) => cv ? { ...cv, log: cv.log.map((x, k) => k === i ? { ...x, revealed: x.full.length } : x), revealing: false } : cv); return; }
-    const luc = player.lucidity; const ch = m.full[m.revealed];
-    let delay = 14 + (luc > 45 ? Math.random() * (luc - 30) / 3 : Math.random() * 6);
-    if (".!?".includes(ch)) delay += 260; else if (",;:…—".includes(ch)) delay += 130;
+    const luc = player.lucidity; const ch = m.full[m.revealed]; const prev = m.revealed > 0 ? m.full[m.revealed - 1] : "";
+    let delay = 21 + Math.random() * 9;                          // cadencia base ~21-30ms
+    if (luc > 45) delay += Math.random() * (luc - 45) / 2.4;     // se vuelve errática con la lucidez
+    if (ch === "\n") delay += 420;                               // salto de párrafo: un respiro
+    else if (".!?".includes(prev)) delay += 330;                 // pausa DESPUÉS del punto, no antes
+    else if (prev === ",") delay += 150;
+    else if (";:".includes(prev)) delay += 190;
+    else if ("…—".includes(prev) || "…".includes(ch)) delay += 240;
+    else if (ch === " ") delay += 10;
+    delay = Math.min(delay, 560);
     const t = setTimeout(() => {
       setConvo((cv) => {
         if (!cv) return cv; const log = cv.log.slice(); const mm = log[i];
@@ -1033,12 +1040,12 @@ export default function KHole3D() {
               <button className="kh-b" onClick={closeConvo} style={{ background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.14)", color: "#e9e7e2", borderRadius: 10, padding: "8px 12px", fontSize: 12, cursor: "pointer" }}>← dejar</button>
             </div>
             {/* medidores de relación + cómo ha caído lo último que dijiste */}
-            <div style={{ display: "flex", gap: 10, marginTop: 8, background: "rgba(0,0,0,0.42)", borderRadius: 10, padding: "7px 10px" }}>
-              {[["confianza", "trust"], ["cariño", "affection"], ["miedo", "fear"]].map(([lab, k]) => (
-                <div key={k} style={{ flex: 1 }}>
-                  <div style={{ fontFamily: mono, fontSize: 8, letterSpacing: 1, color: "rgba(233,231,226,0.45)" }}>{lab.toUpperCase()}</div>
+            <div style={{ display: "flex", gap: 7, marginTop: 8, background: "rgba(0,0,0,0.42)", borderRadius: 10, padding: "7px 9px" }}>
+              {[["confianza", "trust", npc.color], ["cariño", "affection", [225, 175, 130]], ["miedo", "fear", [205, 95, 90]], ["depend.", "dependency", [175, 145, 205]], ["resent.", "resentment", [200, 110, 78]]].map(([lab, k, col]) => (
+                <div key={k} style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontFamily: mono, fontSize: 7.5, letterSpacing: 0.5, color: "rgba(233,231,226,0.42)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{lab.toUpperCase()}</div>
                   <div style={{ height: 4, marginTop: 2, background: "rgba(255,255,255,0.08)", borderRadius: 2, overflow: "hidden" }}>
-                    <div style={{ width: `${npc.state[k]}%`, height: "100%", borderRadius: 2, background: k === "fear" ? rgb([205, 95, 90]) : rgb(npc.color), transition: "width .55s ease", animation: player.lucidity > 80 ? "flick 1.5s infinite" : "none" }} />
+                    <div style={{ width: `${npc.state[k]}%`, height: "100%", borderRadius: 2, background: rgb(col), transition: "width .55s ease", animation: player.lucidity > 80 ? "flick 1.5s infinite" : "none" }} />
                   </div>
                 </div>
               ))}
@@ -1073,10 +1080,15 @@ export default function KHole3D() {
           <div style={{ padding: 12, background: "rgba(8,8,12,0.85)", borderTop: "1px solid rgba(255,255,255,0.07)" }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 7, marginBottom: 9 }}>
               {convo.options.map((o, i) => {
-                const busy = convo.thinking || convo.revealing; const ic = INTENT_COLOR[o.intent] || npc.color;
-                return <button key={i} disabled={busy} className="kh-b" onClick={() => sendTurn(o.text)} style={{ ...btn(o.check ? COLD : npc.color, true), display: "flex", alignItems: "baseline", gap: 9, fontSize: 13.5, opacity: busy ? 0.4 : 1, fontFamily: serif, borderColor: o.check ? rgb(COLD, 0.6) : undefined, background: o.check ? rgb(COLD, 0.1) : undefined }}>
-                  <span style={{ fontFamily: mono, fontSize: 8.5, letterSpacing: 1, color: rgb(ic), flexShrink: 0, minWidth: 58, textAlign: "left" }}>{o.check ? "▷ " : ""}{INTENT_LABEL[o.intent] || "DECIR"}</span>
-                  <span style={{ flex: 1 }}>{o.text}</span>
+                const busy = convo.thinking || convo.revealing;
+                const ic = o.check ? COLD : (INTENT_COLOR[o.intent] || npc.color);
+                const label = o.check ? (o.check === "lucidez" ? "TIRADA · LUCIDEZ" : "PEDIR · " + (PIECE_LABEL[o.check] || "").toUpperCase()) : (INTENT_LABEL[o.intent] || "DECIR");
+                return <button key={i} disabled={busy} className="kh-b" onClick={() => sendTurn(o.text)} style={{ display: "flex", alignItems: "stretch", padding: 0, overflow: "hidden", borderRadius: 12, border: `1px solid ${rgb(ic, o.check ? 0.6 : 0.38)}`, background: o.check ? rgb(COLD, 0.1) : "rgba(255,255,255,0.035)", color: "#e9e7e2", cursor: busy ? "default" : "pointer", opacity: busy ? 0.4 : 1, textAlign: "left" }}>
+                  <span style={{ width: 4, flexShrink: 0, background: rgb(ic), boxShadow: o.check ? `0 0 8px ${rgb(ic, 0.7)}` : "none" }} />
+                  <span style={{ flex: 1, padding: "9px 12px", display: "flex", flexDirection: "column", gap: 3 }}>
+                    <span style={{ fontFamily: mono, fontSize: 8.5, letterSpacing: 1.5, color: rgb(mixc(ic, [255, 255, 255], 0.28)) }}>{o.check ? "◆ " : ""}{label}</span>
+                    <span style={{ fontFamily: serif, fontSize: 13.5, lineHeight: 1.35 }}>{o.text}</span>
+                  </span>
                 </button>;
               })}
             </div>
